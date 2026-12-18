@@ -75,9 +75,26 @@ func (p *Processor) cleanup(
 	if nil == *result { // 执行成功
 		err = p.success(ctx, result, task, executor)
 	} else if maximum := task.Maximum(); 0 != maximum && task.Times() >= maximum {
-		err = p.tasker.Failed(task)
+		err = p.failed(ctx, task, executor)
 	} else { // 执行失败
 		err = p.tasker.Update(task.Id(), kernel.StatusFailed, p.nextTime(ctx, result, task, executor))
+	}
+
+	return
+}
+
+func (p *Processor) failed(ctx *kernel.Context, task kernel.Task, executor *kernel.Executor) (err error) {
+	if fe := p.tasker.Failed(task); fe != nil {
+		err = fe
+	}
+	if err != nil {
+		return
+	}
+
+	if cleanupper, ok := (*executor).(kernel.Cleanupper); !ok {
+		p.params.Logger.Debug("不处理任务清理", field.New("cause", "未实现清理接口"))
+	} else if ce := cleanupper.Cleanup(ctx, task, kernel.StatusFailed); ce != nil {
+		err = ce
 	}
 
 	return
