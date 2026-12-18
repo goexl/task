@@ -111,10 +111,8 @@ func (p *Processor) preNextTime(
 ) (runtime time.Time) {
 	if timer := (*executor).(kernel.NextTimer); timer == nil {
 		runtime = time.Now().Add(time.Second)
-	} else if err == nil {
-		runtime = timer.Next(ctx, nil, task)
 	} else {
-		runtime = timer.Next(ctx, *err, task)
+		runtime = timer.Next(ctx, err, task)
 	}
 
 	return
@@ -139,7 +137,7 @@ func (p *Processor) success(ctx *kernel.Context, result *error, task kernel.Task
 	case kernel.TypeCron, kernel.TypeRate:
 		err = p.tasker.Update(task.Id(), kernel.StatusStandby, task.Next())
 	case kernel.TypeComputable:
-		if next := (*executor).(kernel.NextTimer).Next(ctx, *result, task); !next.IsZero() {
+		if next := (*executor).(kernel.NextTimer).Next(ctx, result, task); !next.IsZero() {
 			err = p.tasker.Update(task.Id(), kernel.StatusStandby, p.nextTime(ctx, result, task, executor))
 		} else {
 			err = p.tasker.Archive(task)
